@@ -15,3 +15,16 @@ updates:
     open-pull-requests-limit: 10
     reviewers:
       - navikt/oebs-java-dev
+  - package-ecosystem: docker
+    directory: "/kafka"
+    schedule:
+      interval: daily
+      time: "07:00"
+      timezone: "Europe/Oslo"
+    groups:
+      kafka-manager-images:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 5
+    reviewers:
+      - navikt/oebs-java-dev
