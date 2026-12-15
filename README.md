@@ -20,8 +20,30 @@ Nais-manifestene ligger i `kafka/`:
 - [kafka/team-oebs-kafka-manager-u1.yaml](kafka/team-oebs-kafka-manager-u1.yaml)
 - [kafka/team-oebs-kafka-manager-prod.yaml](kafka/team-oebs-kafka-manager-prod.yaml)
 
-Siste image-versjoner ligger i GAR:
-<https://console.cloud.google.com/artifacts/docker/nais-management-233d/europe-north1/poao/kafka-manager>
+## Automatiske imageoppdateringer
+
+`kafka/Dockerfile` bruker en numerisk tag fra det offentlige imaget
+`ghcr.io/navikt/kafka-manager`. Dependabot sjekker taggen daglig og oppretter PR-er
+med nye versjoner. Det eksisterende auto-merge-oppsettet kan merge disse PR-ene.
+
+Ved merge til `main` bygger workflowene et wrapper-image og publiserer det til
+teamets GAR. Dockerfile legger ikke til kode eller endrer hvordan appen starter.
+Nais-manifestene bruker `{{ image }}`, som deploysteget erstatter med referansen
+fra byggsteget. GHCR brukes ikke direkte ved deploy.
+
+Før første deploy må repoet være registrert hos `team-oebs` i Nais Console under
+**Repositories**, slik at GitHub Actions får publisere til teamets GAR.
+Kontroller også at taggen i Dockerfile finnes og kan hentes uten innlogging.
+
+### Verifisere publisering uten deploy
+
+`.github/workflows/check-image-publish.yaml` bygger for `linux/amd64` og
+publiserer et separat testimage med suffikset `registry-check`. Den kjører ved
+push til andre brancher enn `main` når testworkflowen, Dockerfile eller
+`.dockerignore` endres. Den har ingen deployjobber.
+
+Sjekk at **Check image publishing** er grønn i GitHub Actions før merge.
+Fjern testworkflowen og denne seksjonen før merge til `main`.
 
 ## Deploy med GitHub Actions
 
@@ -30,10 +52,15 @@ Repoet har to workflows:
 - `.github/workflows/deploy-dev.yaml` deployer t1, q1 og u1
 - `.github/workflows/deploy-prod.yaml` deployer prod
 
-Workflowene kjører automatisk ved push til `main` når relevante filer i `kafka/` endres:
+Workflowene bygger, publiserer og deployer automatisk ved push til `main` når relevante filer endres:
 
 - dev-workflow: `team-oebs-kafka-manager-t1.yaml`, `-q1.yaml`, `-u1.yaml`
 - prod-workflow: `team-oebs-kafka-manager-prod.yaml`
+
+Endringer i `kafka/Dockerfile` eller `kafka/.dockerignore` utløser begge
+workflowene. Endringer i en deploy-workflow utløser den workflowen.
+En merget Dependabot-oppdatering av Dockerfile deployer dermed både dev og prod.
+Hvis bygg eller publisering feiler, kjører ikke deployjobbene.
 
 ### Trigge manuelt
 
@@ -46,9 +73,11 @@ Du kan trigge workflowene manuelt på to måter:
 
 ## Deploy med kubectl
 
-Du kan fortsatt deploye direkte med kubectl:
+Manifestene er maler og kan ikke brukes direkte med `kubectl apply`.
+Ved manuell deploy med kubectl må du først erstatte `{{ image }}` i en lokal kopi
+med en konkret image-referanse fra et vellykket bygg i GAR.
 
-`kubectl apply -f <filnavn>`
+`kubectl apply -f <lokal-kopi-med-image>`
 
 Sjekk status:
 

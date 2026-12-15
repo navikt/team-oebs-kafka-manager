@@ -6,7 +6,7 @@ metadata:
   labels:
     team: team-oebs
 spec:
-  image: europe-north1-docker.pkg.dev/nais-management-233d/poao/kafka-manager:2026.07.02-10.35-6aae114
+  image: "{{ image }}"
   port: 8080
   webproxy: true
   ingresses:

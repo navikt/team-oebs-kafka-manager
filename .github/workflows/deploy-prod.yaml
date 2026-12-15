@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'kafka/team-oebs-kafka-manager-prod.yaml'
+      - 'kafka/Dockerfile'
+      - 'kafka/.dockerignore'
+      - '.github/workflows/deploy-prod.yaml'
     branches:
       - main
   workflow_dispatch:
@@ -11,9 +14,30 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: deploy-prod-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  deploy-prod:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v1.0.2
+        id: build
+        with:
+          team: team-oebs
+          docker_context: kafka
+          platforms: linux/amd64
+
+  deploy-prod:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7
@@ -21,3 +45,4 @@ jobs:
         env:
           CLUSTER: prod-fss
           RESOURCE: kafka/team-oebs-kafka-manager-prod.yaml
+          VAR: image=${{ needs.build.outputs.image }}
